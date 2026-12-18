@@ -1,0 +1,769 @@
+From 29a767b18f15e400df7f10a769c21f03ce3f4d52 Mon Sep 17 00:00:00 2001
+From: vovo11878 <13001319905@163.com>
+Date: Fri, 18 Dec 2026 17:51:00 +0800
+Subject: [PATCH 1/2] feat(B1): implement multi-row feasible interval
+ intersection
+
+---
+ src/placer/b1_intervals.h   | 127 +++++++++++++++++++++++++
+ src/placer/placer_2.cpp     |  17 +++-
+ tests/eval_displacement.py  | 180 ++++++++++++++++++++++++++++++++++++
+ tests/test_b1_intervals.cpp |  55 +++++++++++
+ 4 files changed, 378 insertions(+), 1 deletion(-)
+ create mode 100644 src/placer/b1_intervals.h
+ create mode 100644 tests/eval_displacement.py
+ create mode 100644 tests/test_b1_intervals.cpp
+
+diff --git a/src/placer/b1_intervals.h b/src/placer/b1_intervals.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..be6c251991fc9dee08490f6a4ff770cfbfd1b503
+--- /dev/null
++++ b/src/placer/b1_intervals.h
+@@ -0,0 +1,127 @@
++
++#ifndef B1_INTERVALS_H
++#define B1_INTERVALS_H
++
++#include <algorithm>
++#include <cmath>
++#include <cfloat>
++#include <cstddef>
++#include <utility>
++#include <vector>
++
++namespace b1 {
++
++using Interval = std::pair<double, double>;
++using Intervals = std::vector<Interval>;
++
++// Convert physical intervals to feasible left-edge ranges.
++inline Intervals left_ranges(
++    const Intervals& row, double w)
++{
++    Intervals ranges, merged;
++
++    for (const auto& span : row) {
++        double lo = span.first;
++        double hi = span.second - w;
++
++        if (lo <= hi)
++            ranges.emplace_back(lo, hi);
++    }
++
++    std::sort(ranges.begin(), ranges.end());
++
++    for (const auto& r : ranges) {
++        if (merged.empty() ||
++            r.first > merged.back().second)
++            merged.push_back(r);
++        else
++            merged.back().second =
++                std::max(merged.back().second, r.second);
++    }
++
++    return merged;
++}
++
++// Intersect two sorted sets of intervals.
++inline Intervals intersect(
++    const Intervals& a, const Intervals& b)
++{
++    Intervals out;
++    std::size_t i = 0, j = 0;
++
++    while (i < a.size() && j < b.size()) {
++        double lo = std::max(a[i].first, b[j].first);
++        double hi = std::min(a[i].second, b[j].second);
++
++        if (lo <= hi)
++            out.emplace_back(lo, hi);
++
++        if (a[i].second < b[j].second)
++            ++i;
++        else if (a[i].second > b[j].second)
++            ++j;
++        else {
++            ++i;
++            ++j;
++        }
++    }
++
++    return out;
++}
++
++// Find the closest feasible site across all covered rows.
++inline double nearest_site(
++    const std::vector<Intervals>& rows,
++    int start, int height,
++    double w, double x0,
++    double origin, double step)
++{
++    if (start < 0 || height <= 0 ||
++        !(w > 0) || !(step > 0) ||
++        static_cast<std::size_t>(start) >= rows.size() ||
++        static_cast<std::size_t>(height) > rows.size() - start)
++        return DBL_MAX;
++
++    Intervals feasible = left_ranges(rows[start], w);
++
++    for (int k = 1; k < height && !feasible.empty(); ++k) {
++        feasible = intersect(
++            feasible,
++            left_ranges(rows[start + k], w));
++    }
++
++    double best = DBL_MAX;
++    double best_dist = DBL_MAX;
++
++    for (const auto& r : feasible) {
++        double kmin = std::ceil((r.first-origin)/step);
++        double kmax = std::floor((r.second-origin)/step);
++
++        if (kmin > kmax)
++            continue;
++
++        double target =
++            std::floor((x0-origin)/step + 0.5);
++
++        double k = std::max(kmin, std::min(target, kmax));
++        double x = origin + k*step;
++
++        if (x < r.first || x > r.second)
++            continue;
++
++        double d = std::fabs(x-x0);
++
++        if (d < best_dist ||
++            (d == best_dist && x > best))
++        {
++            best = x;
++            best_dist = d;
++        }
++    }
++
++    return best;
++}
++
++} // namespace b1
++
++#endif
+\ No newline at end of file
+diff --git a/src/placer/placer_2.cpp b/src/placer/placer_2.cpp
+index 7bfc8193d12f04fec1d88eda37a4383963447d96..1f35a9feda9641d58303e5aa67e09b20fde98b20 100644
+--- a/src/placer/placer_2.cpp
++++ b/src/placer/placer_2.cpp
+@@ -2,6 +2,9 @@
+ #include <cfloat>
+ #include <climits>
+ #include <algorithm>
++#ifdef ENABLE_B1_INTERVALS
++#include "b1_intervals.h"
++#endif
+ 
+ //used in sorting intervals
+ bool pair_compare(pair<double,double>& _p1, pair<double,double>& _p2)
+@@ -836,7 +839,19 @@ double Placer::get_valid_pos(Module* _cell, int _rowId)
+     int _rowNum = (int)(_cell->height()/_cir->rowHeight()); 
+ 
+     if(_rowId < 0 || (_rowId+_rowNum) > (int)(_cir->numRows())) { return DBL_MAX; }
+-
++    #ifdef ENABLE_B1_INTERVALS
++        if (_rowNum > 1) {
++            return b1::nearest_site(
++                _intervals,
++                _rowId,
++                _rowNum,
++                _cell->width(),
++                x_pos,
++                _cir->row(_rowId).x(),
++                _cir->siteStep()
++            );
++        }
++    #endif
+     // find candidate position for left and right
+     double left_cand = x_pos, right_cand = x_pos;
+     bool left_valid = true, right_valid = true;
+diff --git a/tests/eval_displacement.py b/tests/eval_displacement.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..f0d093d857c7d055bce72ed39461918898cfdaa9
+--- /dev/null
++++ b/tests/eval_displacement.py
+@@ -0,0 +1,180 @@
++
++import re
++import sys
++from pathlib import Path
++from decimal import Decimal
++from collections import defaultdict
++from math import gcd
++
++
++def read_def(path):
++    text = Path(path).read_text()
++
++    units = int(re.search(
++        r"UNITS DISTANCE MICRONS\s+(\d+)",
++        text
++    ).group(1))
++
++    section = re.search(
++        r"(?ms)^\s*COMPONENTS\s+(\d+)\s*;"
++        r"(.*?)^\s*END COMPONENTS\b",
++        text
++    )
++
++    components = {}
++
++    for record in section.group(2).split(";"):
++        if not record.strip():
++            continue
++
++        name = re.match(
++            r"\s*-\s+(\S+)\s+(\S+)", record
++        )
++
++        pos = re.search(
++            r"\+\s+(PLACED|FIXED|COVER)\s*"
++            r"\(\s*(-?\d+)\s+(-?\d+)\s*\)\s+(\S+)",
++            record
++        )
++
++        if not name or not pos:
++            raise ValueError("Unsupported component: " + record)
++
++        assert name[1] not in components
++
++        components[name[1]] = (
++            name[2], pos[1],
++            int(pos[2]), int(pos[3]), pos[4]
++        )
++
++    assert len(components) == int(section.group(1))
++
++    rows = re.findall(
++        r"(?m)^\s*ROW\s+\S+\s+\S+\s+"
++        r"(-?\d+)\s+(-?\d+)",
++        text
++    )
++
++    ys = sorted(set(int(y) for x, y in rows))
++
++    row_height = 0
++    for a, b in zip(ys, ys[1:]):
++        row_height = gcd(row_height, b - a)
++
++    assert row_height > 0
++    return components, units, row_height
++
++
++def read_heights(path, units):
++    text = Path(path).read_text()
++    heights = {}
++
++    macros = list(re.finditer(
++        r"(?m)^\s*MACRO\s+(\S+)", text
++    ))
++
++    for i, macro in enumerate(macros):
++        end = (macros[i + 1].start()
++               if i + 1 < len(macros) else len(text))
++
++        body = text[macro.end():end]
++
++        size = re.search(
++            r"\bSIZE\s+([\d.]+)\s+BY\s+([\d.]+)\s*;",
++            body
++        )
++
++        height = Decimal(size[2]) * units
++        assert height == int(height)
++        heights[macro[1]] = int(height)
++
++    return heights
++
++
++def evaluate(initial, lef, b0, b1):
++    gp, units, H = read_def(initial)
++    p0, u0, h0 = read_def(b0)
++    p1, u1, h1 = read_def(b1)
++
++    assert units == u0 == u1
++    assert H == h0 == h1
++    assert gp.keys() == p0.keys() == p1.keys()
++
++    heights = read_heights(lef, units)
++    groups = defaultdict(list)
++
++    for name, cell in gp.items():
++        assert cell[:2] == p0[name][:2] == p1[name][:2]
++
++        master, status, x, y, orient = cell
++
++        if status != "PLACED":
++            assert cell == p0[name] == p1[name]
++            continue
++
++        assert heights[master] % H == 0
++        degree = heights[master] // H
++
++        d0 = (
++            abs(x - p0[name][2]) +
++            abs(y - p0[name][3])
++        ) / H
++
++        d1 = (
++            abs(x - p1[name][2]) +
++            abs(y - p1[name][3])
++        ) / H
++
++        groups[degree].append((d0, d1))
++
++    all_cells = [
++        p for pairs in groups.values() for p in pairs
++    ]
++
++    multi = [
++        p for h, pairs in groups.items()
++        if h > 1 for p in pairs
++    ]
++
++    print("Row height:", H, "DBU")
++    print("Group       Count     B0 avg     B1 avg"
++          "    Change(%)     B0 max     B1 max")
++
++    def report(label, pairs):
++        n = len(pairs)
++        if not n:
++            return
++
++        a = [p[0] for p in pairs]
++        b = [p[1] for p in pairs]
++
++        avg0 = sum(a) / n
++        avg1 = sum(b) / n
++
++        change = (
++            (avg1 / avg0 - 1) * 100
++            if avg0 else float("nan")
++        )
++
++        print(
++            f"{label:<10} {n:>6} "
++            f"{avg0:>10.6f} {avg1:>10.6f} "
++            f"{change:>11.3f} "
++            f"{max(a):>10.4f} {max(b):>10.4f}"
++        )
++
++    for h, pairs in sorted(groups.items()):
++        report(f"{h}H", pairs)
++
++    report("Multi-row", multi)
++    report("All", all_cells)
++
++
++if __name__ == "__main__":
++    if len(sys.argv) != 5:
++        sys.exit(
++            "Usage: python3 eval_displacement.py "
++            "placed.def cells_modified.lef B0.def B1.def"
++        )
++
++    evaluate(*sys.argv[1:])
+\ No newline at end of file
+diff --git a/tests/test_b1_intervals.cpp b/tests/test_b1_intervals.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..d47aeb1c664787e15fe8d9dd891b4b2822a2681c
+--- /dev/null
++++ b/tests/test_b1_intervals.cpp
+@@ -0,0 +1,55 @@
++
++#include "../src/placer/b1_intervals.h"
++#include <cassert>
++#include <iostream>
++
++int main()
++{
++    using b1::nearest_site;
++
++    // Case 1: fragmented intervals
++    assert(nearest_site(
++        {{{0,10},{12,18},{30,40}},
++         {{20,25},{32,45}}},
++        0, 2, 2, 11, 0, 1) == 32);
++
++    // Case 2: continuous intervals
++    assert(nearest_site(
++        {{{0,20}},{{5,15}}},
++        0, 2, 4, 8, 0, 1) == 8);
++
++    // Case 3: no intersection
++    assert(nearest_site(
++        {{{0,10}},{{20,30}}},
++        0, 2, 2, 11, 0, 1) == DBL_MAX);
++
++    // Case 4: insufficient width
++    assert(nearest_site(
++        {{{0,10}},{{8,10}}},
++        0, 2, 3, 7, 0, 1) == DBL_MAX);
++
++    // Case 5: exactly enough space
++    assert(nearest_site(
++        {{{0,10}},{{8,10}}},
++        0, 2, 2, 7, 0, 1) == 8);
++
++    // Case 6: non-zero site origin
++    assert(nearest_site(
++        {{{0,10}},{{0,10}}},
++        0, 2, 2, 6, 1, 4) == 5);
++
++    // Case 7: equal distance, prefer right
++    assert(nearest_site(
++        {{{0,10}},{{0,10}}},
++        0, 2, 2, 3, 1, 4) == 5);
++
++    // Case 8: no legal grid point
++    assert(nearest_site(
++        {{{2,4}},{{2,4}}},
++        0, 2, 2, 3, 1, 4) == DBL_MAX);
++
++    std::cout << "All 8 B1 tests passed."
++              << std::endl;
++
++    return 0;
++}
+\ No newline at end of file
+-- 
+2.43.0
+
+
+From 2061788f5a7b0c2aae72659dadc279dc475ca659 Mon Sep 17 00:00:00 2001
+From: vovo11878 <13001319905@163.com>
+Date: Fri, 18 Dec 2026 17:55:12 +0800
+Subject: [PATCH 2/2] perf(B1): cache multi-row feasible intervals
+
+---
+ src/placer/b1_intervals.h | 106 ++++++++++++++++++++++++++++++++++----
+ src/placer/placer.h       |   7 +++
+ src/placer/placer_2.cpp   |  52 ++++++++++++++-----
+ tests/test_b1_cache.cpp   |  49 ++++++++++++++++++
+ 4 files changed, 190 insertions(+), 24 deletions(-)
+ create mode 100644 tests/test_b1_cache.cpp
+
+diff --git a/src/placer/b1_intervals.h b/src/placer/b1_intervals.h
+index be6c251991fc9dee08490f6a4ff770cfbfd1b503..537035295b9e5f0628f84362fb137c89b5c694ed 100644
+--- a/src/placer/b1_intervals.h
++++ b/src/placer/b1_intervals.h
+@@ -8,6 +8,8 @@
+ #include <cstddef>
+ #include <utility>
+ #include <vector>
++#include <map>
++#include <tuple>
+ 
+ namespace b1 {
+ 
+@@ -69,27 +71,43 @@ inline Intervals intersect(
+     return out;
+ }
+ 
+-// Find the closest feasible site across all covered rows.
+-inline double nearest_site(
++
++// Validate a candidate query.
++inline bool valid_query(
+     const std::vector<Intervals>& rows,
+     int start, int height,
+-    double w, double x0,
+-    double origin, double step)
++    double w, double step)
+ {
+-    if (start < 0 || height <= 0 ||
+-        !(w > 0) || !(step > 0) ||
+-        static_cast<std::size_t>(start) >= rows.size() ||
+-        static_cast<std::size_t>(height) > rows.size() - start)
+-        return DBL_MAX;
++    return start >= 0 && height > 0 &&
++        w > 0 && step > 0 &&
++        static_cast<std::size_t>(start) < rows.size() &&
++        static_cast<std::size_t>(height)
++            <= rows.size() - start;
++}
+ 
++// Compute common feasible left-edge ranges.
++inline Intervals feasible_ranges(
++    const std::vector<Intervals>& rows,
++    int start, int height, double w)
++{
+     Intervals feasible = left_ranges(rows[start], w);
+ 
+-    for (int k = 1; k < height && !feasible.empty(); ++k) {
++    for (int k = 1;
++         k < height && !feasible.empty(); ++k)
++    {
+         feasible = intersect(
+             feasible,
+             left_ranges(rows[start + k], w));
+     }
+ 
++    return feasible;
++}
++
++// Select the closest legal site from precomputed ranges.
++inline double nearest_from_ranges(
++    const Intervals& feasible,
++    double x0, double origin, double step)
++{
+     double best = DBL_MAX;
+     double best_dist = DBL_MAX;
+ 
+@@ -103,7 +121,9 @@ inline double nearest_site(
+         double target =
+             std::floor((x0-origin)/step + 0.5);
+ 
+-        double k = std::max(kmin, std::min(target, kmax));
++        double k = std::max(kmin,
++                           std::min(target, kmax));
++
+         double x = origin + k*step;
+ 
+         if (x < r.first || x > r.second)
+@@ -122,6 +142,70 @@ inline double nearest_site(
+     return best;
+ }
+ 
++// B1 V1: uncached candidate search.
++inline double nearest_site(
++    const std::vector<Intervals>& rows,
++    int start, int height,
++    double w, double x0,
++    double origin, double step)
++{
++    if (!valid_query(rows, start, height, w, step))
++        return DBL_MAX;
++
++    return nearest_from_ranges(
++        feasible_ranges(rows, start, height, w),
++        x0, origin, step);
++}
++
++// B1 V2: cached candidate search.
++class IntervalCache {
++    using Key = std::tuple<int, int, double>;
++
++    std::map<Key, Intervals> entries;
++
++public:
++    std::size_t hits = 0;
++    std::size_t misses = 0;
++    std::size_t peak = 0;
++
++    // Clear old intervals on region changes.
++    void invalidate()
++    {
++        entries.clear();
++    }
++
++    double nearest_site(
++        const std::vector<Intervals>& rows,
++        int start, int height,
++        double w, double x0,
++        double origin, double step)
++    {
++        if (!valid_query(rows, start, height, w, step))
++            return DBL_MAX;
++
++        Key key(start, height, w);
++
++        auto it = entries.find(key);
++
++        if (it == entries.end()) {
++            ++misses;
++
++            it = entries.emplace(
++                key,
++                feasible_ranges(rows, start, height, w)
++            ).first;
++
++            peak = std::max(peak, entries.size());
++        }
++        else {
++            ++hits;
++        }
++
++        return nearest_from_ranges(
++            it->second, x0, origin, step);
++    }
++};
++
+ } // namespace b1
+ 
+ #endif
+\ No newline at end of file
+diff --git a/src/placer/placer.h b/src/placer/placer.h
+index 3de63d5b21c3d550a5b4f44caa332605edb3f63f..140aeb6bc1256858f798e935c9587c4a9c0e7dba 100644
+--- a/src/placer/placer.h
++++ b/src/placer/placer.h
+@@ -1,6 +1,10 @@
+ #ifndef PLACER_H
+ #define PLACER_H
+ 
++#ifdef ENABLE_B1_CACHE
++#include "b1_intervals.h"
++#endif
++
+ #include <vector>
+ #include <string>
+ #include <cassert>
+@@ -231,6 +235,9 @@ private:
+     vector< vector<int> > next_cells;       // empty if value == -1
+ 
+     vector< vector< pair<double,double> > > _intervals;   // for fregions (first index : rows ; second index : intervals)
++    #ifdef ENABLE_B1_CACHE
++        b1::IntervalCache _b1_cache;
++    #endif
+     int _fence_id;                          // fence region id the placer is currently placing
+     double _utilization;                    // density
+ 
+diff --git a/src/placer/placer_2.cpp b/src/placer/placer_2.cpp
+index 1f35a9feda9641d58303e5aa67e09b20fde98b20..02d5088bdea1b70785b0a135fc8c7718f383ed96 100644
+--- a/src/placer/placer_2.cpp
++++ b/src/placer/placer_2.cpp
+@@ -25,6 +25,9 @@ bool pair_compare_dead(pair<double,double>& _p1, pair<double,double>& _p2)
+ 
+ void Placer::clear()
+ {
++#ifdef ENABLE_B1_CACHE
++    _b1_cache.invalidate();
++#endif
+     fill(_rowIdModuleMap.begin(),_rowIdModuleMap.end(),(Module*)(0));
+     fill(_cellIdClusterMap.begin(),_cellIdClusterMap.end(),(Cluster*)(0));
+     for(unsigned i = 0 ; i < _cir->numRows() ; i++)
+@@ -723,6 +726,9 @@ double Placer::find_utilization()
+ 
+ void Placer::set_intervals()
+ {
++#ifdef ENABLE_B1_CACHE
++    _b1_cache.invalidate();
++#endif
+     assert(_intervals.size() == _cir->numRows());
+     int _id = _fence_id;
+     for(unsigned i = 0 ; i < _cir->numRows(); i++) { _intervals[i].clear(); }
+@@ -839,19 +845,23 @@ double Placer::get_valid_pos(Module* _cell, int _rowId)
+     int _rowNum = (int)(_cell->height()/_cir->rowHeight()); 
+ 
+     if(_rowId < 0 || (_rowId+_rowNum) > (int)(_cir->numRows())) { return DBL_MAX; }
+-    #ifdef ENABLE_B1_INTERVALS
+-        if (_rowNum > 1) {
+-            return b1::nearest_site(
+-                _intervals,
+-                _rowId,
+-                _rowNum,
+-                _cell->width(),
+-                x_pos,
+-                _cir->row(_rowId).x(),
+-                _cir->siteStep()
+-            );
+-        }
+-    #endif
++#ifdef ENABLE_B1_INTERVALS
++    if (_rowNum > 1) {
++#ifdef ENABLE_B1_CACHE
++        return _b1_cache.nearest_site(
++#else
++        return b1::nearest_site(
++#endif
++            _intervals,
++            _rowId,
++            _rowNum,
++            _cell->width(),
++            x_pos,
++            _cir->row(_rowId).x(),
++            _cir->siteStep()
++        );
++    }
++#endif
+     // find candidate position for left and right
+     double left_cand = x_pos, right_cand = x_pos;
+     bool left_valid = true, right_valid = true;
+@@ -919,6 +929,22 @@ double Placer::get_valid_pos(Module* _cell, int _rowId)
+ 
+ void Placer::Renew_All_Position()
+ {
++#ifdef ENABLE_B1_CACHE
++    std::cout << "[B1 CACHE] Hits = "
++              << _b1_cache.hits << std::endl;
++    std::cout << "[B1 CACHE] Misses = "
++              << _b1_cache.misses << std::endl;
++    std::cout << "[B1 CACHE] Peak entries = "
++              << _b1_cache.peak << std::endl;
++
++    std::size_t total =
++        _b1_cache.hits + _b1_cache.misses;
++    double hit_rate = total == 0 ? 0.0 :
++        100.0 * _b1_cache.hits / total;
++
++    std::cout << "[B1 CACHE] Hit rate = "
++              << hit_rate << "%" << std::endl;
++#endif
+     cout<<"Now renew Position\n";
+     //cout<<"Cluster number = "<<_clusters.size()<<endl;
+     //int counter = 0;
+diff --git a/tests/test_b1_cache.cpp b/tests/test_b1_cache.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..5cfda0cabb30a4b68be12b80a2002a0e6d21caca
+--- /dev/null
++++ b/tests/test_b1_cache.cpp
+@@ -0,0 +1,49 @@
++
++#include "../src/placer/b1_intervals.h"
++#include <cassert>
++#include <iostream>
++
++int main()
++{
++    using b1::Intervals;
++
++    b1::IntervalCache cache;
++
++    std::vector<Intervals> rows = {
++        {{0,10}, {12,18}, {30,40}},
++        {{20,25}, {32,45}}
++    };
++
++    // Case 1: First query causes a cache miss.
++    assert(cache.nearest_site(
++        rows, 0, 2, 2, 11, 0, 1) == 32);
++
++    assert(cache.misses == 1);
++
++    // Case 2: Same intervals but different original x.
++    assert(cache.nearest_site(
++        rows, 0, 2, 2, 37, 0, 1) == 37);
++
++    assert(cache.hits == 1);
++
++    // Case 3: Different width uses a different key.
++    assert(cache.nearest_site(
++        rows, 0, 2, 8, 37, 0, 1) == 32);
++
++    assert(cache.misses == 2);
++
++    // Case 4: Region change invalidates old entries.
++    rows = {{{0,5}}, {{0,5}}};
++
++    cache.invalidate();
++
++    assert(cache.nearest_site(
++        rows, 0, 2, 2, 37, 0, 1) == 3);
++
++    assert(cache.misses == 3);
++
++    std::cout << "All B1 cache tests passed."
++              << std::endl;
++
++    return 0;
++}
+\ No newline at end of file
+-- 
+2.43.0
+
