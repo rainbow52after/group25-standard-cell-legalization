@@ -24,6 +24,9 @@ for case_dir in sorted((native / stage).iterdir()):
     base_hpwl, evaluate_hpwl = hpwl.model(inputs, checker)
     for version_dir in sorted(case_dir.iterdir()):
         results = []
+        cache_hits = []
+        dynamic_commits = []
+        fallback_runs = 0
         for run in sorted(version_dir.iterdir()):
             log = (run / "run.log").read_text(errors="replace")
             wall = (run / "wall.txt").read_text().strip().splitlines()[-1]
@@ -31,6 +34,13 @@ for case_dir in sorted((native / stage).iterdir()):
             def_file = run / "legalized.def"
             digest = hashlib.sha256(def_file.read_bytes()).hexdigest() if def_file.exists() else ""
             wrong_pg = re.search(r"number of wrong PG alignment = (\d+)", log)
+            hits = re.search(r"\[B1 CACHE\] Hits = (\d+)", log)
+            commits = re.search(r"\[B2\] feasible trials=\d+ verified commits=(\d+)", log)
+            if hits:
+                cache_hits.append(int(hits[1]))
+            if commits:
+                dynamic_commits.append(int(commits[1]))
+            fallback_runs += int(bool(re.search(r"\b(?:Dumb Force|Very Dumb)\b", log)))
             internal_pass = rc == 0 and "SUCCESS !!" in log and wrong_pg is not None and int(wrong_pg[1]) == 0
             results.append((def_file, digest, float(wall), internal_pass, rc))
         if len(results) != expected_runs:
@@ -64,6 +74,9 @@ for case_dir in sorted((native / stage).iterdir()):
             "exit_codes": " ".join(str(r[4]) for r in results),
             "internal_pass": all(r[3] for r in results),
             "stable_def": stable, "def_sha256": digest,
+            "b1_cache_hits": cache_hits[0] if cache_hits else None,
+            "b2_verified_commits": dynamic_commits[0] if dynamic_commits else None,
+            "fallback_runs": fallback_runs,
             "mean_move_h": info.get("average"), "max_move_h": info.get("max"),
             "above_limit": info.get("above_limit"),
             "initial_hpwl_um": base_hpwl,
