@@ -1,0 +1,46 @@
+Command line: /home/xia_linux/cad/group25/build/cada041-b2-v2 -tech_lef /home/xia_linux/cad/B0/benchmarks/fft_a_md2/tech.lef -cell_lef /home/xia_linux/cad/B0/benchmarks/fft_a_md2/cells_modified.lef -input_def /home/xia_linux/cad/B0/benchmarks/fft_a_md2/placed.def -placement_constraints /home/xia_linux/cad/B0/benchmarks/fft_a_md2/placement.constraints -output_def /home/xia_linux/cad/group25/runs/b2-v2/fft_a_md2/legalized.def 
+=================== SYSTEM INFORMATION ==================
+User:       xia_linux@DESKTOP-ST3KJ5I
+Date:       Sat Dec 19 11:37:34 CST 2026
+System:     Linux DESKTOP-ST3KJ5I 6.18.33.2-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Thu Jun 18 21:54:43 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux
+=========================================================
+
+--------------------------------------------------------------------------
+Parsing ICCAD Multi-Deck Standard Cell Legalization Contest Benchmarks ...
+--------------------------------------------------------------------------
+  tech_lef         : /home/xia_linux/cad/B0/benchmarks/fft_a_md2/tech.lef
+  cell_lef         : /home/xia_linux/cad/B0/benchmarks/fft_a_md2/cells_modified.lef
+  input_def    : /home/xia_linux/cad/B0/benchmarks/fft_a_md2/placed.def
+  util constraint  : /home/xia_linux/cad/B0/benchmarks/fft_a_md2/placement.constraints
+  output_def       : /home/xia_linux/cad/group25/runs/b2-v2/fft_a_md2/legalized.def
+---------------------------------------------------------------------
+ read LEF : /home/xia_linux/cad/B0/benchmarks/fft_a_md2/tech.lef ...
+ read LEF : /home/xia_linux/cad/B0/benchmarks/fft_a_md2/cells_modified.lef ...
+ read DEF : /home/xia_linux/cad/B0/benchmarks/fft_a_md2/placed.def ...
+ read .plC: /home/xia_linux/cad/B0/benchmarks/fft_a_md2/placement.constraints
+Init Fence...
+Start Legalizing...
+Number Of modules = 33641
+_alpha = 0 ; _utilization = 0.324517
+Placing Module number : 0
+Placing Module number : 10000
+Placing Module number : 20000
+Placing Module number : 30000
+Checking...
+******Check Preplaced block/IO pins overlap (No overlap if no output)******
+*************CHECK REPORT****************
+number of overlaps = 0
+number of row out of boundary = 0
+[B2] feasible trials=6963 verified commits=71
+Now renew Position
+Cluster number = 19455
+*************CHECK PG REPORT****************
+number of wrong PG alignment = 0
+*******************All Cells On Site*******************
+******************* RESULT *********************
+*** SUCCESS !!
+************************************************
+# of Components = 30631
+Total Time in Legalization (second) = 0.339301
+Writing .def file : /home/xia_linux/cad/group25/runs/b2-v2/fft_a_md2/legalized.def
+wall_seconds=0.799

@@ -1,0 +1,42 @@
+{
+  "case": "pci_bridge32_a_md1",
+  "passes_scope": true,
+  "checks": {
+    "component_names_and_master_types": true,
+    "fixed_and_cover_components_unchanged": true,
+    "non_component_def_tokens_preserved": true,
+    "fence_membership": true,
+    "movable_within_die": true,
+    "movable_on_rows_and_sites": true,
+    "no_movable_overlaps": true
+  },
+  "counts": {
+    "fence_errors": 0,
+    "components": 29521,
+    "movable": 29517,
+    "out_of_die": 0,
+    "off_row_or_site": 0,
+    "overlap_pairs": 0
+  },
+  "examples": {
+    "fence": [],
+    "out_of_die": [],
+    "off_row_or_site": [],
+    "overlap_pairs": []
+  },
+  "displacement_row_heights": {
+    "average": 0.7391049395263765,
+    "max": 52.9325,
+    "average_by_height": {
+      "1": 0.7166669040479818,
+      "2": 0.9174877232142851,
+      "3": 0.689235343383585,
+      "4": 1.4282946428571421
+    }
+  },
+  "scope_exclusions": [
+    "placement blockages (absent)",
+    "independent P/G and orientation legality checks",
+    "pin access, shorts, utilization and HPWL"
+  ]
+}

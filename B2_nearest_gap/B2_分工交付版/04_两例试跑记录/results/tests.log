@@ -1,0 +1,4 @@
+Two-row example: B0 rule x=80, B2 x=20
+100000 gap and selection comparisons + tie and off-grid tests passed
+fft_a_md2 DEF identical to timed B2 V2
+pci_bridge32_a_md1 DEF identical to timed B2 V2

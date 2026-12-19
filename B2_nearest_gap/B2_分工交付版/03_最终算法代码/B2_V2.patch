@@ -1,0 +1,192 @@
+--- a/src/placer/placer.h
++++ b/src/placer/placer.h
+@@ -213,6 +213,10 @@
+     Circuit &cir() {return *_cir;}
+ 
+ private:
++#ifdef ENABLE_B2_NEAREST_GAP
++    unsigned long b2_candidates = 0, b2_commits = 0;
++#endif
++
+     Placer(): _cir(NULL){}
+ 
+     /////////////////////////////////////////////
+--- a/src/placer/placer.cpp
++++ b/src/placer/placer.cpp
+@@ -869,6 +869,11 @@
+         success = (success)?region_succeed:false;
+     }
+ 
++#ifdef ENABLE_B2_NEAREST_GAP
++    cout << "[B2] feasible trials=" << b2_candidates
++         << " verified commits=" << b2_commits << endl;
++    b2_candidates = b2_commits = 0;
++#endif
+     Renew_All_Position();
+ 
+     region_succeed = check_PG();
+@@ -2054,6 +2059,10 @@
+ 
+     //re-evaluate position
+     set_x_to_site(_clus);
++#ifdef ENABLE_B2_NEAREST_GAP
++    assert(_clus->_x_ref == _x);
++    ++b2_commits;
++#endif
+ 
+     // renew _cellIdClusterMap
+     assert(_cellIdClusterMap[_cell->dbId()] == 0);   //assert not exist
+--- a/src/placer/placer_2.cpp
++++ b/src/placer/placer_2.cpp
+@@ -1,3 +1,6 @@
++#ifdef ENABLE_B2_NEAREST_GAP
++#include "b2_nearest_gap.h"
++#endif
+ #include "placer.h"
+ #include <cfloat>
+ #include <climits>
+@@ -1124,6 +1127,10 @@
+ 
+     if(!exist_cell) { return DBL_MAX; }
+     sort(block_intervals.begin(),block_intervals.end(),pair_compare_dead);
++#ifdef ENABLE_B2_NEAREST_GAP
++    if (!b2::make_gaps(block_intervals, _leftmost, _rightmost)) return DBL_MAX;
++    const auto& _placeables = block_intervals;
++#else
+     unsigned _index = 0;
+     for(unsigned i = 1 ; i < block_intervals.size() ; i++)
+     {
+@@ -1153,6 +1160,20 @@
+         assert(block_intervals[j-1].second < block_intervals[j].first);
+         _placeables.push_back(make_pair(block_intervals[j-1].second, block_intervals[j].first));        
+     }
++#endif
++#ifdef ENABLE_B2_NEAREST_GAP
++    const auto& original = _modPLPos[0][_cell->dbId()];
++    // The upstream commit path snaps to row 0's site grid.
++    const double x = b2::nearest_sorted(_placeables, _cell->width(), original.x(),
++                                _cir->row(0).x(), _cir->siteStep());
++    if (x == DBL_MAX) return DBL_MAX;
++    for (int r = _rowNum; r < _rowNum + _degree; ++r)
++        if (_cir->g_x_on_site(x, r, Circuit::ALIGN_HERE) != x) return DBL_MAX;
++    cost = std::abs(original.y()-_cir->row_id_2_y(_rowNum))
++         + std::abs(original.x()-x) - _alpha*(_cell->width()*_cell->height());
++    ++b2_candidates;
++    return x;
++#else
+     for(int i = (int)(_placeables.size()-1); i >= 0 ; i--)
+     {
+         if((_placeables[i].second-_placeables[i].first)>= _cell->width())
+@@ -1170,6 +1191,7 @@
+         }
+     }
+     return DBL_MAX;
++#endif
+ }
+ 
+ /*
+--- /dev/null
++++ b/src/placer/b2_nearest_gap.h
+@@ -0,0 +1,52 @@
++#pragma once
++#include <algorithm>
++#include <cfloat>
++#include <cmath>
++#include <utility>
++#include <vector>
++
++namespace b2 {
++using Gaps = std::vector<std::pair<double, double>>;
++
++// Input sorted by start. Replace consumed blocks with their complement.
++// At most one gap per block, so no unread block can be overwritten.
++inline bool make_gaps(Gaps& blocks, double left, double right) {
++    size_t used = 0;
++    double end = left;
++    for (const auto block : blocks) {
++        if (end < block.first) blocks[used++] = {end, block.first};
++        end = std::max(end, block.second);
++    }
++    blocks.resize(used);
++    return end == right;
++}
++
++// Sorted disjoint gaps. Split at the nearest site, not at a potentially off-grid x0.
++// On the left, after the first feasible gap, all remaining sites are farther.
++inline double nearest_sorted(const Gaps& gaps, double width, double x0,
++                             double origin, double step) {
++    if (!(width > 0 && step > 0)) return DBL_MAX;
++    const double target = std::floor((x0-origin)/step + 0.5);
++    auto split = std::upper_bound(gaps.begin(), gaps.end(), origin + step*target,
++        [](double x, const Gaps::value_type& gap) { return x < gap.first; });
++    double best = DBL_MAX, distance = DBL_MAX;
++    for (auto it = split; it != gaps.begin();) {
++        --it;
++        if (it->second-it->first < width) continue;
++        const double hi = std::floor((it->second-width-origin)/step);
++        const double lo = std::ceil((it->first-origin)/step);
++        if (hi < lo) continue;
++        best = origin + step * std::max(lo, std::min(hi,target));
++        distance = std::abs(best-x0);
++        if (distance == 0) return best;
++        break;
++    }
++    for (auto it = split; it != gaps.end(); ++it) {
++        if (it->first-x0 > distance) break;
++        if (it->second-it->first < width) continue;
++        const double x = origin + step * std::ceil((it->first-origin)/step);
++        if (x+width <= it->second) return x-x0 <= distance ? x : best;
++    }
++    return best;
++}
++}
+--- /dev/null
++++ b/tests/test_b2_fast.cpp
+@@ -0,0 +1,47 @@
++#include "../src/placer/b2_nearest_gap.h"
++#include <random>
++#include <cassert>
++#include <iostream>
++int main() {
++    b2::Gaps occupiedRows{{0,10},{0,10},{30,60},{50,70},{90,100},{90,100}};
++    assert(b2::make_gaps(occupiedRows,0,100));
++    assert((occupiedRows==b2::Gaps{{10,30},{70,90}}));
++    const double x=b2::nearest_sorted(occupiedRows,10,20,0,1);
++    assert(x==20);
++    std::cout<<"Two-row example: B0 rule x="<<occupiedRows.back().second-10
++             <<", B2 x="<<x<<std::endl;
++    assert(b2::nearest_sorted({{11,15}},4,12,0,2)==DBL_MAX);
++    assert(b2::nearest_sorted({{11,15}},4,12,1,2)==11);
++    assert(b2::nearest_sorted({},4,12,0,2)==DBL_MAX);
++    std::mt19937 gen(25);
++    for (int t=0; t<100000; ++t) {
++        b2::Gaps blocks{{-50,-50},{150,150}};
++        bool occupied[200] = {};
++        int count=gen()%40;
++        for(int i=0;i<count;++i) {
++            int a=gen()%200, b=std::min(200,a+1+int(gen()%20));
++            blocks.emplace_back(a-50,b-50);
++            std::fill(occupied+a,occupied+b,true);
++        }
++        std::sort(blocks.begin(),blocks.end());
++        assert(b2::make_gaps(blocks,-50,150));
++        b2::Gaps expected;
++        for(int i=0;i<200;) {
++            if(occupied[i]) {++i;continue;}
++            int a=i;
++            while(i<200 && !occupied[i]) ++i;
++            expected.emplace_back(a-50,i-50);
++        }
++        assert(expected==blocks);
++        double w=1+gen()%25, x=int(gen()%500)/2.0-80, o=int(gen()%20)-10, s=1+gen()%10;
++        double ref=DBL_MAX;
++        for (double site=o-61*s; site<=150; site+=s)
++            for (auto gap:expected)
++                if (site>=gap.first && site+w<=gap.second &&
++                    std::abs(site-x)<=std::abs(ref-x)) ref=site;
++        assert(b2::nearest_sorted(blocks,w,x,o,s)==ref);
++    }
++    assert(b2::nearest_sorted({{0,10},{14,24}},4,10,0,1)==14);
++    assert(b2::nearest_sorted({{-34,-32},{-31,-8}},2,-29.5,6,10)==-34);
++    std::cout<<"100000 gap and selection comparisons + tie and off-grid tests passed\n";
++}

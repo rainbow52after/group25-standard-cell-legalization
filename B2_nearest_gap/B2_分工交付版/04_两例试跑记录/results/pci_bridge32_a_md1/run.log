@@ -1,0 +1,97 @@
+Command line: /home/xia_linux/cad/group25/build/cada041-b2-v2 -tech_lef /home/xia_linux/cad/B0/benchmarks/pci_bridge32_a_md1/tech.lef -cell_lef /home/xia_linux/cad/B0/benchmarks/pci_bridge32_a_md1/cells_modified.lef -input_def /home/xia_linux/cad/B0/benchmarks/pci_bridge32_a_md1/placed.def -placement_constraints /home/xia_linux/cad/B0/benchmarks/pci_bridge32_a_md1/placement.constraints -output_def /home/xia_linux/cad/group25/runs/b2-v2/pci_bridge32_a_md1/legalized.def 
+=================== SYSTEM INFORMATION ==================
+User:       xia_linux@DESKTOP-ST3KJ5I
+Date:       Sat Dec 19 11:37:52 CST 2026
+System:     Linux DESKTOP-ST3KJ5I 6.18.33.2-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Thu Jun 18 21:54:43 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux
+=========================================================
+
+--------------------------------------------------------------------------
+Parsing ICCAD Multi-Deck Standard Cell Legalization Contest Benchmarks ...
+--------------------------------------------------------------------------
+  tech_lef         : /home/xia_linux/cad/B0/benchmarks/pci_bridge32_a_md1/tech.lef
+  cell_lef         : /home/xia_linux/cad/B0/benchmarks/pci_bridge32_a_md1/cells_modified.lef
+  input_def    : /home/xia_linux/cad/B0/benchmarks/pci_bridge32_a_md1/placed.def
+  util constraint  : /home/xia_linux/cad/B0/benchmarks/pci_bridge32_a_md1/placement.constraints
+  output_def       : /home/xia_linux/cad/group25/runs/b2-v2/pci_bridge32_a_md1/legalized.def
+---------------------------------------------------------------------
+ read LEF : /home/xia_linux/cad/B0/benchmarks/pci_bridge32_a_md1/tech.lef ...
+ read LEF : /home/xia_linux/cad/B0/benchmarks/pci_bridge32_a_md1/cells_modified.lef ...
+ read DEF : /home/xia_linux/cad/B0/benchmarks/pci_bridge32_a_md1/placed.def ...
+ read .plC: /home/xia_linux/cad/B0/benchmarks/pci_bridge32_a_md1/placement.constraints
+Init Fence...
+Start Legalizing...
+Number Of modules = 29882
+_alpha = 0 ; _utilization = 0.703028
+Placing Module number : 0
+Placing Module number : 10000
+Placing Module number : 20000
+Checking...
+******Check Preplaced block/IO pins overlap (No overlap if no output)******
+*************CHECK REPORT****************
+number of overlaps = 0
+number of row out of boundary = 0
+
+Init Fence...
+Start Legalizing...
+Number Of modules = 29882
+_alpha = 0 ; _utilization = 0.25603
+Placing Module number : 0
+Placing Module number : 10000
+Placing Module number : 20000
+Checking...
+******Check Preplaced block/IO pins overlap (No overlap if no output)******
+*************CHECK REPORT****************
+number of overlaps = 0
+number of row out of boundary = 0
+
+Init Fence...
+Start Legalizing...
+Number Of modules = 29882
+_alpha = 0 ; _utilization = 0.300976
+Placing Module number : 0
+Placing Module number : 10000
+Placing Module number : 20000
+Checking...
+******Check Preplaced block/IO pins overlap (No overlap if no output)******
+*************CHECK REPORT****************
+number of overlaps = 0
+number of row out of boundary = 0
+
+Init Fence...
+Start Legalizing...
+Number Of modules = 29882
+_alpha = 0 ; _utilization = 0.385869
+Placing Module number : 0
+Placing Module number : 10000
+Placing Module number : 20000
+Checking...
+******Check Preplaced block/IO pins overlap (No overlap if no output)******
+*************CHECK REPORT****************
+number of overlaps = 0
+number of row out of boundary = 0
+
+Init Fence...
+Start Legalizing...
+Number Of modules = 29882
+_alpha = 0 ; _utilization = 0.108749
+Placing Module number : 0
+Placing Module number : 10000
+Placing Module number : 20000
+Checking...
+******Check Preplaced block/IO pins overlap (No overlap if no output)******
+*************CHECK REPORT****************
+number of overlaps = 0
+number of row out of boundary = 0
+[B2] feasible trials=3570 verified commits=60
+Now renew Position
+Cluster number = 11580
+*************CHECK PG REPORT****************
+number of wrong PG alignment = 0
+*******************All Cells On Site*******************
+******************* RESULT *********************
+*** SUCCESS !!
+************************************************
+# of Components = 29521
+Total Time in Legalization (second) = 0.289362
+Writing .def file : /home/xia_linux/cad/group25/runs/b2-v2/pci_bridge32_a_md1/legalized.def
+wall_seconds=0.683
