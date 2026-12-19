@@ -3,7 +3,7 @@ from decimal import Decimal
 import re
 
 NUM = r"-?(?:\d+(?:\.\d*)?|\.\d+)"
-RECT = re.compile(r"\bRECT\s+(" + (NUM + r")\s+(") * 3 + NUM + r")\s*;")
+RECT = re.compile(r"\bRECT\s+" + r"\s+".join([f"({NUM})"] * 4) + r"\s*;")
 PAIR = r"\(\s*(-?\d+)\s+(-?\d+)\s*\)"
 
 
@@ -49,8 +49,10 @@ def model(case, checker):
             continue
         x, y = centered(*rect_center(rects), orient)
         io[name] = (int(px) + x, int(py) + y)
-    nets = [re.findall(r"\(\s*(\S+)\s+(\S+?)\s*\)", line.split("+", 1)[0])
-            for line in checker.section_entries(text, "NETS")]
+    nets = []
+    for line in checker.section_entries(text, "NETS"):
+        connection_text = re.split(r"\s+\+\s+", line, maxsplit=1)[0]
+        nets.append(re.findall(r"\(\s*(\S+)\s+([^()\s]+)\s*\)", connection_text))
 
     def count(components):
         cells = {}
