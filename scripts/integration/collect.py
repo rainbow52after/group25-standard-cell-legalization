@@ -40,7 +40,7 @@ for case_dir in sorted((native / stage).iterdir()):
                 cache_hits.append(int(hits[1]))
             if commits:
                 dynamic_commits.append(int(commits[1]))
-            fallback_runs += int(bool(re.search(r"\b(?:Dumb Force|Very Dumb)\b", log)))
+            fallback_runs += int(bool(re.search(r"Start Legalizing (?:Dumb|Very Dumb)", log)))
             internal_pass = rc == 0 and "SUCCESS !!" in log and wrong_pg is not None and int(wrong_pg[1]) == 0
             results.append((def_file, digest, float(wall), internal_pass, rc))
         if len(results) != expected_runs:
