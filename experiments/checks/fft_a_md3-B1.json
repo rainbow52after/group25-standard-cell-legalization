@@ -1,0 +1,41 @@
+{
+  "case": "fft_a_md3",
+  "passes_scope": true,
+  "checks": {
+    "component_names_and_master_types": true,
+    "fixed_and_cover_components_unchanged": true,
+    "non_component_def_tokens_preserved": true,
+    "movable_within_die": true,
+    "movable_on_rows_and_sites": true,
+    "no_movable_overlaps": true
+  },
+  "counts": {
+    "components": 30631,
+    "movable": 30625,
+    "out_of_die": 0,
+    "off_row_or_site": 0,
+    "overlap_pairs": 0,
+    "fence_errors": null
+  },
+  "examples": {
+    "out_of_die": [],
+    "off_row_or_site": [],
+    "overlap_pairs": [],
+    "fence": []
+  },
+  "displacement_row_heights": {
+    "average": 0.44237910204081266,
+    "max": 10.962,
+    "above_limit": 0,
+    "average_by_height": {
+      "1": 0.42778760180362546,
+      "2": 0.7125022321428572,
+      "3": 0.4585022321428574,
+      "4": 0.7773355654761903
+    }
+  },
+  "scope_exclusions": [
+    "independent P/G and orientation legality checks",
+    "pin access, shorts, utilization and HPWL"
+  ]
+}

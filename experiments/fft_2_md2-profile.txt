@@ -1,0 +1,11 @@
+B0 (DEF matches prior run)
+TRIAL_PROFILE cluster calls=44744 collapse_loops=13602 seconds=11.511533
+TRIAL_PROFILE multi_gap calls=4931 collapse_loops=0 seconds=0.435073
+*** SUCCESS !!
+Total Time in Legalization (second) = 12.3114
+B2 (DEF matches prior run)
+[B2] feasible trials=1601 verified commits=25
+TRIAL_PROFILE cluster calls=44868 collapse_loops=13614 seconds=70.067327
+TRIAL_PROFILE multi_gap calls=5007 collapse_loops=0 seconds=0.244737
+*** SUCCESS !!
+Total Time in Legalization (second) = 75.7445

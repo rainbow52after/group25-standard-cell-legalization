@@ -1,0 +1,42 @@
+{
+  "case": "des_perf_b_md2",
+  "passes_scope": true,
+  "checks": {
+    "component_names_and_master_types": true,
+    "fixed_and_cover_components_unchanged": true,
+    "non_component_def_tokens_preserved": true,
+    "movable_within_die": true,
+    "movable_on_rows_and_sites": true,
+    "no_movable_overlaps": true,
+    "fence_membership": true
+  },
+  "counts": {
+    "components": 112644,
+    "movable": 112644,
+    "out_of_die": 0,
+    "off_row_or_site": 0,
+    "overlap_pairs": 0,
+    "fence_errors": 0
+  },
+  "examples": {
+    "out_of_die": [],
+    "off_row_or_site": [],
+    "overlap_pairs": [],
+    "fence": []
+  },
+  "displacement_row_heights": {
+    "average": 0.5769692571286434,
+    "max": 30.1595,
+    "above_limit": null,
+    "average_by_height": {
+      "1": 0.5340284668524495,
+      "2": 0.9828801799144659,
+      "3": 0.8331084070796471,
+      "4": 1.1932840707964583
+    }
+  },
+  "scope_exclusions": [
+    "independent P/G and orientation legality checks",
+    "pin access, shorts, utilization and HPWL"
+  ]
+}

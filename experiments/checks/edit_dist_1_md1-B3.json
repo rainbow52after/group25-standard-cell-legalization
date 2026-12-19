@@ -1,0 +1,41 @@
+{
+  "case": "edit_dist_1_md1",
+  "passes_scope": true,
+  "checks": {
+    "component_names_and_master_types": true,
+    "fixed_and_cover_components_unchanged": true,
+    "non_component_def_tokens_preserved": true,
+    "movable_within_die": true,
+    "movable_on_rows_and_sites": true,
+    "no_movable_overlaps": true
+  },
+  "counts": {
+    "components": 130661,
+    "movable": 130661,
+    "out_of_die": 0,
+    "off_row_or_site": 0,
+    "overlap_pairs": 0,
+    "fence_errors": null
+  },
+  "examples": {
+    "out_of_die": [],
+    "off_row_or_site": [],
+    "overlap_pairs": [],
+    "fence": []
+  },
+  "displacement_row_heights": {
+    "average": 0.5712564728572312,
+    "max": 19.3065,
+    "above_limit": 1,
+    "average_by_height": {
+      "1": 0.5343374856997498,
+      "2": 0.9405175131348548,
+      "3": 0.7624512012012017,
+      "4": 1.019409409409409
+    }
+  },
+  "scope_exclusions": [
+    "independent P/G and orientation legality checks",
+    "pin access, shorts, utilization and HPWL"
+  ]
+}
