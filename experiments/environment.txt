@@ -1,0 +1,4 @@
+g++ (Ubuntu 11.4.0-1ubuntu1~22.04.3) 11.4.0
+Linux 6.18.33.2-microsoft-standard-WSL2
+Model name:                              Intel(R) Core(TM) i9-14900HX
+Build: -std=c++11 -O2 -fopenmp -fno-pie -no-pie, OMP_NUM_THREADS=1
